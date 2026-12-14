@@ -12,6 +12,9 @@ for directory in ['backend', 'linux-libs', 'third-party-notices']:
 shutil.copytree('/bundle/netconf-backend', output / 'backend', dirs_exist_ok=True)
 libs = output / 'linux-libs'
 libs.mkdir(exist_ok=True)
+schemas = libs / 'glib-2.0/schemas'
+schemas.mkdir(parents=True)
+shutil.copy2('/usr/share/glib-2.0/schemas/gschemas.compiled', schemas)
 # glibc and its loader must be supplied together by the host OS.
 host = {'libc.so.6', 'libm.so.6', 'libdl.so.2', 'libpthread.so.0', 'librt.so.1',
         'libresolv.so.2', 'libutil.so.1', 'ld-linux-x86-64.so.2'}
@@ -19,6 +22,7 @@ manifest = {}
 for binary in [Path('/electron/electron'), Path('/electron/libffmpeg.so'),
                Path('/usr/lib/x86_64-linux-gnu/libsecret-1.so.0'),
                Path('/usr/lib/x86_64-linux-gnu/libnotify.so.4'),
+               Path('/usr/lib/x86_64-linux-gnu/libnssckbi.so'),
                *Path('/usr/lib/x86_64-linux-gnu').glob('libnss_*.so'),
                *Path('/usr/lib/x86_64-linux-gnu').glob('libfreebl*.so'),
                *Path('/usr/lib/x86_64-linux-gnu').glob('libsoftokn*.so')]:

@@ -25,7 +25,7 @@ npm ci
 npm run pack:appimage
 ```
 
-The artifact is `release/netconf-client-0.1.1-x86_64.AppImage`. It includes Electron,
+The artifact is `release/netconf-client-0.1.2-x86_64.AppImage`. It includes Electron,
 the renderer, a frozen Python 3.12 backend, ncclient, Paramiko, cryptography,
 lxml, the libyang 6.4.13 shared library, libyang-python 5.0.0, the standard YANG
 modules, and native dependency libraries (including PCRE2, xxhash, GTK and NSS).
@@ -39,10 +39,10 @@ host components. Older distributions need a build targeting their older glibc.
 Normal mounting needs FUSE 2; use extract-and-run where FUSE is unavailable:
 
 ```sh
-chmod +x release/netconf-client-0.1.1-x86_64.AppImage
-release/netconf-client-0.1.1-x86_64.AppImage
+chmod +x release/netconf-client-0.1.2-x86_64.AppImage
+release/netconf-client-0.1.2-x86_64.AppImage
 # Alternative without FUSE:
-release/netconf-client-0.1.1-x86_64.AppImage --appimage-extract-and-run
+release/netconf-client-0.1.2-x86_64.AppImage --appimage-extract-and-run
 ```
 
 The packaging smoke test extracts the actual artifact into a temporary directory,
@@ -59,7 +59,22 @@ launcher uses Chromium's sandbox when user namespaces are available and falls
 back to `--no-sandbox` if its user-namespace probe fails.
 
 To test on Debian 12 in an isolated Docker container, run
-`sh scripts/test-appimage-debian.sh release/netconf-client-0.1.1-x86_64.AppImage`.
+`sh scripts/test-appimage-debian.sh release/netconf-client-0.1.2-x86_64.AppImage`.
+
+### WSL with X11 forwarding
+
+Launch the AppImage as a regular Linux user. If MobaXterm reports a missing
+`xauth`, install `xauth`, `fontconfig`, `fonts-dejavu-core` and `dbus-x11` in
+Debian, then reconnect so the session can set up X11 authorization.
+For a session without a D-Bus session bus, run:
+
+```sh
+dbus-run-session -- ./netconf-client-0.1.2-x86_64.AppImage
+```
+
+On WSL displays other than `:0` and `:0.0`, the launcher adds `--disable-gpu`
+to avoid OpenGL failures over forwarded X11. The Debian container test
+simulates this display setting with Xvfb. It does not run Windows or MobaXterm.
 
 ### GitHub releases
 

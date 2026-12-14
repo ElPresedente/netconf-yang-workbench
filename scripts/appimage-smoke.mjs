@@ -1,7 +1,7 @@
 import { _electron as electron } from 'playwright';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -12,6 +12,9 @@ let backendPid;
 try {
   execFileSync(path.resolve(artifact), ['--appimage-extract'], { cwd: workspace, stdio: 'ignore' });
   const appDir = path.join(workspace, 'squashfs-root');
+  const libs = path.join(appDir, 'resources/linux-libs');
+  await access(path.join(libs, 'libnssckbi.so'));
+  await access(path.join(libs, 'glib-2.0/schemas/gschemas.compiled'));
   const env = { ...process.env, PYTHONPATH: '', PYTHONHOME: '', PATH: '/usr/bin:/bin' };
   for (const key of ['NETCONF_PYTHON', 'NETCONF_BACKEND_PATH', 'NETCONF_LIBYANG_MODULES', 'LD_LIBRARY_PATH']) delete env[key];
   const selfTest = JSON.parse(execFileSync(path.join(appDir, 'resources/backend/netconf-backend'), ['--self-test'], { env, encoding: 'utf8' }));
@@ -29,6 +32,10 @@ try {
   assert.equal(state.result.state, 'disconnected');
   assert.equal(await page.getByRole('button', { name: 'Connect', exact: true }).isEnabled(), true);
   const pid = app.process().pid;
+  if (env.WSL_DISTRO_NAME && env.DISPLAY && ![':0', ':0.0'].includes(env.DISPLAY)) {
+    const args = (await readFile(`/proc/${pid}/cmdline`, 'utf8')).split('\0');
+    assert.ok(args.includes('--disable-gpu'), 'Forwarded WSL X11 should use software rendering');
+  }
   const children = (await readFile(`/proc/${pid}/task/${pid}/children`, 'utf8')).trim().split(/\s+/);
   for (const child of children) {
     try {
