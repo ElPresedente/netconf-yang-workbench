@@ -34,7 +34,7 @@ for binary in [Path('/electron/electron'), Path('/electron/libffmpeg.so'),
         shutil.copy2(binary, libs / binary.name)
         manifest[binary.name] = str(binary)
 (output / 'native-libraries.json').write_text(json.dumps(manifest, indent=2) + '\n')
-# Include notices for the bundled Ubuntu libraries and upstream libyang.
+# Include notices for the bundled Debian libraries and upstream libyang.
 for notice in Path('/usr/share/doc').glob('*/copyright'):
     if notice.is_file():
         target = output / 'third-party-notices' / notice.parent.name

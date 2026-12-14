@@ -1,0 +1,8 @@
+# Test with Debian 12's system loader and no development dependencies.
+FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xvfb xauth fonts-liberation \
+    && rm -rf /var/lib/apt/lists/*
+USER node
+WORKDIR /home/node
+ENTRYPOINT ["xvfb-run", "-a", "node", "scripts/appimage-smoke.mjs"]

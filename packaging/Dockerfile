@@ -1,12 +1,12 @@
-# Ubuntu 24.04 sets the supported glibc baseline to 2.39 (rather than the host's).
-FROM ubuntu:24.04
+# Use Debian 12 glibc for both the frozen backend and desktop libraries.
+FROM python:3.12-slim-bookworm
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl build-essential cmake pkg-config libpcre2-dev libxxhash-dev \
-    python3 python3-dev python3-venv libffi-dev \
-    libgtk-3-0t64 libnss3 libnspr4 libatk-bridge2.0-0t64 libcups2t64 libdrm2 \
+    libffi-dev \
+    libgtk-3-0 libnss3 libnspr4 libatk-bridge2.0-0 libcups2 libdrm2 \
     libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 \
-    libasound2t64 libsecret-1-0 libnotify4 \
+    libasound2 libsecret-1-0 libnotify4 \
     && rm -rf /var/lib/apt/lists/*
 ARG LIBYANG_VERSION=6.4.13
 RUN curl -fsSL "https://github.com/CESNET/libyang/archive/refs/tags/v${LIBYANG_VERSION}.tar.gz" -o /tmp/libyang.tar.gz \

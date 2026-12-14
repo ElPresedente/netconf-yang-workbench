@@ -25,24 +25,24 @@ npm ci
 npm run pack:appimage
 ```
 
-The artifact is `release/netconf-client-0.1.0-x86_64.AppImage`. It includes Electron,
+The artifact is `release/netconf-client-0.1.1-x86_64.AppImage`. It includes Electron,
 the renderer, a frozen Python 3.12 backend, ncclient, Paramiko, cryptography,
 lxml, the libyang 6.4.13 shared library, libyang-python 5.0.0, the standard YANG
 modules, and native dependency libraries (including PCRE2, xxhash, GTK and NSS).
 The installed development virtualenv and the host's libyang are not used.
 Third-party notices and a desktop-library manifest are included under resources.
 
-The native backend and desktop libraries are built/exported in Ubuntu 24.04.
-The supported baseline is **Linux x86_64 with glibc 2.39 or newer**; glibc and
+The native backend and desktop libraries are built on Debian 12 (Bookworm).
+The supported baseline is **Linux x86_64 with glibc 2.36 or newer**; glibc and
 its loader, the display server, graphics drivers, and desktop services remain
 host components. Older distributions need a build targeting their older glibc.
 Normal mounting needs FUSE 2; use extract-and-run where FUSE is unavailable:
 
 ```sh
-chmod +x release/netconf-client-0.1.0-x86_64.AppImage
-release/netconf-client-0.1.0-x86_64.AppImage
+chmod +x release/netconf-client-0.1.1-x86_64.AppImage
+release/netconf-client-0.1.1-x86_64.AppImage
 # Alternative without FUSE:
-release/netconf-client-0.1.0-x86_64.AppImage --appimage-extract-and-run
+release/netconf-client-0.1.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
 The packaging smoke test extracts the actual artifact into a temporary directory,
@@ -58,6 +58,9 @@ Its screenshot is `release/appimage-smoke.png`. The smoke test passes
 launcher uses Chromium's sandbox when user namespaces are available and falls
 back to `--no-sandbox` if its user-namespace probe fails.
 
+To test on Debian 12 in an isolated Docker container, run
+`sh scripts/test-appimage-debian.sh release/netconf-client-0.1.1-x86_64.AppImage`.
+
 ### GitHub releases
 
 On a push to any branch, GitHub Actions builds each commit whose message
@@ -71,7 +74,7 @@ git commit -m "RELEASE: Update the Linux AppImage"
 git push
 ```
 
-After the checksum and smoke test pass, the workflow creates a GitHub release
+After checksum verification and smoke tests on Ubuntu 24.04 and Debian 12 pass, the workflow creates a GitHub release
 at the matching commit with tag `v<version>` and attaches the x86_64 AppImage
 and its SHA-256 file. Existing releases are never overwritten.
 
