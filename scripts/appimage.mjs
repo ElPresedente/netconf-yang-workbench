@@ -15,10 +15,13 @@ const root = process.cwd();
 const output = path.join(root, 'dist/packaging');
 mkdirSync(output, { recursive: true });
 run('npm', ['run', 'build']);
-run('docker', ['build', '-f', 'packaging/Dockerfile', '-t', 'netconf-appimage-builder:0.1.0', '.']);
+// Docker needs the Electron binaries before electron-builder runs.
+run('node', ['node_modules/electron/install.js']);
+const builder = 'netconf-appimage-builder:local';
+run('docker', ['build', '-f', 'packaging/Dockerfile', '-t', builder, '.']);
 run('docker', ['run', '--rm', '--user', `${process.getuid()}:${process.getgid()}`,
   '-v', `${output}:/output`, '-v', `${root}/node_modules/electron/dist:/electron:ro`,
-  'netconf-appimage-builder:0.1.0']);
+  builder]);
 run('node', ['node_modules/electron-builder/cli.js', '--linux', 'AppImage', '--x64', '--publish', 'never']);
 for (const filename of readdirSync('release').filter(name => name.endsWith('.AppImage'))) {
   const artifact = path.join('release', filename);

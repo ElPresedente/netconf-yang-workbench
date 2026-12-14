@@ -58,6 +58,23 @@ Its screenshot is `release/appimage-smoke.png`. The smoke test passes
 launcher uses Chromium's sandbox when user namespaces are available and falls
 back to `--no-sandbox` if its user-namespace probe fails.
 
+### GitHub releases
+
+On a push to any branch, GitHub Actions builds each commit whose message
+starts with the case-sensitive prefix `RELEASE:`. Each release needs a
+unique version in the root `package.json`. For example, on a clean branch:
+
+```sh
+npm version patch --no-git-tag-version
+git add package.json package-lock.json
+git commit -m "RELEASE: Update the Linux AppImage"
+git push
+```
+
+After the checksum and smoke test pass, the workflow creates a GitHub release
+at the matching commit with tag `v<version>` and attaches the x86_64 AppImage
+and its SHA-256 file. Existing releases are never overwritten.
+
 ## Prerequisites
 
 - Node.js **22.12 or newer** and npm (the Electron installer requires this minimum).

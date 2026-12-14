@@ -1,0 +1,64 @@
+name: Release AppImage
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    outputs:
+      commits: ${{ steps.filter.outputs.commits }}
+    steps:
+      - id: filter
+        name: Find release commits in this push
+        run: |
+          commits=$(jq -c '[.commits[] | select(.message | startswith("RELEASE:")) | .id]' "$GITHUB_EVENT_PATH")
+          echo "commits=$commits" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: select
+    if: needs.select.outputs.commits != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: ${{ fromJSON(needs.select.outputs.commits) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Read project version
+        run: |
+          version=$(jq -er '.version | strings | select(length > 0)' package.json)
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "APPIMAGE=netconf-client-$version-x86_64.AppImage" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run pack:appimage
+
+      - name: Verify checksum and launch the packaged app
+        run: |
+          (cd release && sha256sum --check "$APPIMAGE.sha256")
+          xvfb-run -a npm run test:appimage -- "release/$APPIMAGE"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          gh release create "$TAG" "release/$APPIMAGE" "release/$APPIMAGE.sha256" \
+            --target "$COMMIT" --title "$TAG" --generate-notes
