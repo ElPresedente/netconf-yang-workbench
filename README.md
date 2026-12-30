@@ -16,6 +16,30 @@ The desktop uses a workbench layout: compact connection and request toolbars, a 
 
 Sidebar/inspector visibility, splitter sizes, output collapse state and last output tab persist in renderer localStorage. No credentials or device data are saved there. Raw XML authoring, notifications, multiple simultaneous devices and cache-only loading remain future work.
 
+## macOS disk image
+
+Build on macOS with the Xcode Command Line Tools, native Node.js 22.12+ and
+Python 3.12+, and libyang 6.4.13 with headers and standard YANG modules. Set
+`libyang_prefix` to the installation prefix of that libyang build.
+
+```sh
+python3 -m venv backend/.venv
+LIBYANG_HEADERS="$libyang_prefix/include" \
+LIBYANG_LIBRARIES="$libyang_prefix/lib" \
+LIBYANG_EXTRA_CFLAGS='-include libyang/plugins.h' \
+LIBYANG_EXTRA_LDFLAGS="-Wl,-rpath,\"$libyang_prefix/lib\"" \
+  backend/.venv/bin/python -m pip install -e './backend[build]'
+npm ci
+NETCONF_LIBYANG_MODULES="$libyang_prefix/share/yang/modules/libyang" npm run pack:mac
+```
+
+The build produces `release/netconf-client-<version>-mac-<arch>.dmg` and a
+`NETCONF Client.app` bundle. Both include the frozen Python backend, libyang,
+and the standard YANG modules. The app is ad-hoc signed for local use.
+With CMake installed, `sh scripts/build-mac-libyang.sh "$libyang_prefix"`
+builds the same version of libyang used by CI. Run `npm run test:mac` to verify
+the disk image, launch the packaged app, and exercise the bundled backend.
+
 ## Linux AppImage
 
 Build on Linux x86_64 with Node.js 22.12+, npm and access to a Docker daemon:
@@ -89,9 +113,12 @@ git commit -m "RELEASE: Update the Linux AppImage"
 git push
 ```
 
-After checksum verification and smoke tests on Ubuntu 24.04 and Debian 12 pass, the workflow creates a GitHub release
-at the matching commit with tag `v<version>` and attaches the x86_64 AppImage
-and its SHA-256 file. Existing releases are never overwritten.
+The workflow builds an x86_64 AppImage and an Apple Silicon DMG for each release
+commit. After the AppImage passes smoke tests on Ubuntu 24.04 and Debian 12 and
+the DMG passes on macOS, the workflow creates a GitHub release at the matching
+commit with tag `v<version>` and attaches both packages and their SHA-256 files.
+Existing releases are never overwritten. Run **Package desktop app** manually
+in GitHub Actions to build and download both packages without publishing a release.
 
 ## Prerequisites
 
@@ -109,7 +136,7 @@ Install libyang 6.4.13 through a package manager with matching headers and stand
 LIBYANG_EXTRA_CFLAGS='-D_GNU_SOURCE -include libyang/plugins.h' backend/.venv/bin/pip install --no-cache-dir --force-reinstall 'libyang==5.0.0'
 ```
 
-On Windows, use a native Python/libyang toolchain compatible with the Electron process. Native Windows and macOS startup have not been verified; this milestone was developed and tested on Linux.
+On Windows, use a native Python/libyang toolchain compatible with the Electron process. Native Windows startup has not been verified.
 
 ## Installation and startup
 

@@ -1,0 +1,153 @@
+name: Build desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        required: true
+      publish:
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux AppImage (x86_64)
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      filename: ${{ steps.version.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Read project version
+        id: version
+        run: |
+          version=$(jq -er '.version | strings | select(length > 0)' package.json)
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "filename=netconf-client-$version-x86_64.AppImage" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+      - run: npm run pack:appimage
+
+      - name: Verify checksum and launch the packaged app
+        env:
+          APPIMAGE: ${{ steps.version.outputs.filename }}
+        run: |
+          (cd release && sha256sum --check "$APPIMAGE.sha256")
+          xvfb-run -a npm run test:appimage -- "release/$APPIMAGE"
+
+      - name: Test AppImage on Debian 12 (glibc 2.36)
+        env:
+          APPIMAGE: ${{ steps.version.outputs.filename }}
+        run: sh scripts/test-appimage-debian.sh "release/$APPIMAGE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ inputs.commit }}
+          path: |
+            release/${{ steps.version.outputs.filename }}
+            release/${{ steps.version.outputs.filename }}.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    name: macOS DMG (arm64)
+    runs-on: macos-15
+    outputs:
+      filename: ${{ steps.version.outputs.filename }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Read project version
+        id: version
+        run: |
+          version=$(jq -er '.version | strings | select(length > 0)' package.json)
+          echo "filename=netconf-client-$version-mac-arm64.dmg" >> "$GITHUB_OUTPUT"
+
+      - name: Build libyang and install Python dependencies
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '13.0'
+        run: |
+          libyang_prefix="$RUNNER_TEMP/netconf-libyang"
+          sh scripts/build-mac-libyang.sh "$libyang_prefix"
+          python3 -m venv backend/.venv
+          LIBYANG_HEADERS="$libyang_prefix/include" \
+          LIBYANG_LIBRARIES="$libyang_prefix/lib" \
+          LIBYANG_EXTRA_CFLAGS='-include libyang/plugins.h' \
+            backend/.venv/bin/python -m pip install -e './backend[build]'
+          echo "NETCONF_LIBYANG_MODULES=$libyang_prefix/share/yang/modules/libyang" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npm run pack:mac
+
+      - name: Verify and launch the packaged app from the DMG
+        env:
+          DMG: ${{ steps.version.outputs.filename }}
+        run: |
+          npm run test:mac -- "release/$DMG"
+          (cd release && shasum -a 256 "$DMG" > "$DMG.sha256")
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ inputs.commit }}
+          path: |
+            release/${{ steps.version.outputs.filename }}
+            release/${{ steps.version.outputs.filename }}.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish GitHub release
+    if: inputs.publish
+    needs: [linux, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-${{ inputs.commit }}
+          path: release
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-${{ inputs.commit }}
+          path: release
+
+      - name: Verify assets and publish
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ inputs.commit }}
+          TAG: ${{ needs.linux.outputs.tag }}
+          APPIMAGE: ${{ needs.linux.outputs.filename }}
+          DMG: ${{ needs.macos.outputs.filename }}
+        run: |
+          sha256sum --check "$APPIMAGE.sha256" "$DMG.sha256"
+          gh release create "$TAG" "$APPIMAGE" "$APPIMAGE.sha256" "$DMG" "$DMG.sha256" \
+            --target "$COMMIT" --title "$TAG" --generate-notes

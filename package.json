@@ -6,7 +6,9 @@
   "main": "dist/electron/main.js",
   "scripts": {
     "pack:appimage": "node scripts/appimage.mjs",
+    "pack:mac": "node scripts/mac.mjs",
     "test:appimage": "node scripts/appimage-smoke.mjs",
+    "test:mac": "node scripts/mac-smoke.mjs",
     "build": "tsc --noEmit -p tsconfig.json && tsc -p electron/tsconfig.json && vite build",
     "dev": "node scripts/dev.mjs",
     "start": "electron .",

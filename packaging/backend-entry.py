@@ -41,7 +41,7 @@ if "--self-test" in sys.argv:
         output = parse_rpc_reply(context, operation, '''<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">
           <result xmlns="urn:bundle-test">18446744073709551615</result></rpc-reply>''')
         assert output[0]['value'] == '18446744073709551615'
-    if getattr(sys, "frozen", False):
+    if getattr(sys, "frozen", False) and sys.platform == "linux":
         maps = Path('/proc/self/maps').read_text()
         assert any(str(Path(sys._MEIPASS) / 'libyang.so') in line for line in maps.splitlines()), 'libyang must load from the bundle'
     print(json.dumps({"ok": True, "python": sys.version.split()[0],

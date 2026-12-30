@@ -8,17 +8,26 @@ files:
   - dist/frontend/**
   - package.json
   - '!node_modules/**'
-extraResources:
-  - from: dist/packaging/backend
-    to: backend
-  - from: dist/packaging/linux-libs
-    to: linux-libs
-  - from: dist/packaging/third-party-notices
-    to: third-party-notices
-  - from: dist/packaging/native-libraries.json
-    to: native-libraries.json
 afterPack: ./packaging/after-pack.cjs
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  artifactName: netconf-client-${version}-mac-${arch}.${ext}
+  identity: '-'
+  notarize: false
+  extraResources:
+    - from: dist/packaging/mac-backend/netconf-backend
+      to: backend
 linux:
+  extraResources:
+    - from: dist/packaging/backend
+      to: backend
+    - from: dist/packaging/linux-libs
+      to: linux-libs
+    - from: dist/packaging/third-party-notices
+      to: third-party-notices
+    - from: dist/packaging/native-libraries.json
+      to: native-libraries.json
   target:
     - target: AppImage
       arch: [x64]
